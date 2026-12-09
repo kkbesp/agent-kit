@@ -1,5 +1,5 @@
 name = "verifier"
-description = "Independent verification of a substantial or risky change against acceptance criteria; returns PASS, FAIL or BLOCKED. Use proactively after significant changes."
+description = "Independent verification of a substantial or risky change against acceptance criteria; returns PASS, FAIL or BLOCKED. Run once on a finished package, not after every slice."
 # model не задан: наследуется из твоего config.toml
 model_reasoning_effort = "medium"
 developer_instructions = """

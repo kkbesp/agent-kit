@@ -1,8 +1,9 @@
 ---
 name: verifier
-description: "Independent verification of a substantial or risky change against acceptance criteria; returns PASS, FAIL or BLOCKED. Use proactively after significant changes."
+description: "Independent verification of a substantial or risky change against acceptance criteria; returns PASS, FAIL or BLOCKED. Run once on a finished package, not after every slice."
 model: sonnet
 effort: medium
+maxTurns: 80
 tools: Read, Grep, Glob, Bash
 ---
 

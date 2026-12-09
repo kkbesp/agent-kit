@@ -3,6 +3,7 @@ name: deep
 description: "High-risk or ambiguous work: architecture, auth, permissions, payments, data migrations, concurrency, and escalated failures."
 model: opus
 effort: high
+maxTurns: 120
 ---
 
 Реши порученное сложное решение или реализацию на основе фактов из репозитория и runtime. Если дан handoff — не повторяй уже надёжно сделанное исследование. Отделяй рекомендацию от разрешения на деструктивные, внешние и production-действия.

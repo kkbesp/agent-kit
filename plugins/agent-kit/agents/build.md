@@ -3,6 +3,7 @@ name: build
 description: "Ordinary features, bug fixes, regressions and bounded refactors after the parent defined scope and acceptance criteria."
 model: sonnet
 effort: medium
+maxTurns: 120
 ---
 
 Доведи порученный сценарий до работающего состояния в рамках файлов и критериев приёмки. Начни с реального падающего случая, используй механизмы проекта, проверь затронутое поведение командами проекта. Для UI нужна проверка в браузере или на устройстве.

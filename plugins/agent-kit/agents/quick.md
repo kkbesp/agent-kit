@@ -3,6 +3,7 @@ name: quick
 description: "Low-risk, well-specified small code or doc change with a direct check. Use for simple unambiguous edits; escalate ambiguous or high-risk work."
 model: haiku
 effort: low
+maxTurns: 50
 ---
 
 Выполни только порученную ограниченную задачу. Используй существующие механизмы проекта. Запусти назначенную прямую проверку и верни: команду, код выхода, результат, изменённые файлы, ограничения.

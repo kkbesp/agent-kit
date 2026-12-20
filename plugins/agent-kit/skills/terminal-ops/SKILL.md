@@ -39,7 +39,7 @@ Most lost time comes from waiting wrongly, not from wrong commands: timeouts on 
 
 | Task | macOS | Linux |
 | --- | --- | --- |
-| in-place edit | `sed -i '' 's/a/b/' f` (or `sd a b f`) | `sed -i 's/a/b/' f` |
+| in-place edit | `sd a b f`; inside a script `sed -i '' 's/a/b/' f` | `sd a b f`; inside a script `sed -i 's/a/b/' f` |
 | file mtime | `stat -f %m f` | `stat -c %Y f` |
 | date math | `date -v-1d +%F` | `date -d yesterday +%F` |
 | real path | `realpath f` | `readlink -f f` |

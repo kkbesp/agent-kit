@@ -1,0 +1,243 @@
+// Правка содержимого мокапа: «поверхность» — группа «Design» или огибающая (Envelope) внутри неё.
+// Координаты во всех операциях — в пунктах от левого верхнего угла монтажной области, y вниз (как печатает inspect.jsx).
+// Огибающая на время правки разбирается (Release Envelope) и собирается обратно тем же мешем (Make Envelope):
+// содержимое лежит плоским, его рамку задаёт фоновая плашка — новые объекты за неё не выносить, иначе искажение съедет.
+
+function colorRef(doc, v) {
+  if (v === 'none') return new NoColor();
+  if (String(v).charAt(0) === '#') return rgb(v);
+  return doc.swatches.getByName(v).color;
+}
+function recolor(doc, item, v) {
+  var c = colorRef(doc, v), i, t = item.typename;
+  if (t === 'PathItem') { if (item.filled) item.fillColor = c; if (item.stroked) item.strokeColor = c; }
+  else if (t === 'CompoundPathItem') { for (i = 0; i < item.pathItems.length; i++) recolor(doc, item.pathItems[i], v); }
+  else if (t === 'GroupItem') { for (i = 0; i < item.pageItems.length; i++) recolor(doc, item.pageItems[i], v); }
+  else if (t === 'TextFrame') item.textRange.characterAttributes.fillColor = c;
+}
+
+// Наименьший охватывающий круг по опорным точкам (Бэдою — Кларксон): знак в круглой плашке ставится по нему, а не по рамке,
+// иначе щит «висит» — углы упираются в кольцо, а под остриём пусто.
+function anchorPoints(item, out) {
+  var i, t = item.typename, pp;
+  if (t === 'PathItem') { pp = item.pathPoints; for (i = 0; i < pp.length; i++) out.push(pp[i].anchor); }
+  else if (t === 'CompoundPathItem') { for (i = 0; i < item.pathItems.length; i++) anchorPoints(item.pathItems[i], out); }
+  else if (t === 'GroupItem') { for (i = 0; i < item.pageItems.length; i++) anchorPoints(item.pageItems[i], out); }
+  return out;
+}
+function enclosingCircle(item) {
+  var pts = anchorPoints(item, []), b = item.geometricBounds, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, it, i, far, d, md, r = 0, step;
+  if (pts.length > 1500) { var thin = [], k = Math.ceil(pts.length / 1500); for (i = 0; i < pts.length; i += k) thin.push(pts[i]); pts = thin; }
+  for (it = 1; it <= 120; it++) {
+    md = -1;
+    for (i = 0; i < pts.length; i++) { d = (pts[i][0] - cx) * (pts[i][0] - cx) + (pts[i][1] - cy) * (pts[i][1] - cy); if (d > md) { md = d; far = pts[i]; } }
+    step = 1 / (it + 1); cx += (far[0] - cx) * step; cy += (far[1] - cy) * step;
+  }
+  for (i = 0; i < pts.length; i++) { d = (pts[i][0] - cx) * (pts[i][0] - cx) + (pts[i][1] - cy) * (pts[i][1] - cy); if (d > r) r = d; }
+  return { cx: cx, cy: cy, r: Math.sqrt(r) };
+}
+// Вписать объект в круг диаметра D с центром (cx, cy).
+function fitCircle(art, D, cx, cy) {
+  var c = enclosingCircle(art), k = D / (2 * c.r);
+  art.resize(k * 100, k * 100, true, true, true, true, k * 100, Transformation.CENTER);
+  c = enclosingCircle(art);
+  art.translate(cx - c.cx, cy - c.cy);
+  return k;
+}
+
+// Верхние объекты слоя Main по монтажным областям: { n: [item, …] } в порядке слоя.
+function boardTops(doc, abs) {
+  var main = doc.layers.getByName('Main'), map = {}, i, it, a;
+  for (i = 0; i < main.pageItems.length; i++) { it = main.pageItems[i]; a = artboardAt(abs, it.geometricBounds); if (a) { if (!map[a.n]) map[a.n] = []; map[a.n].push(it); } }
+  return map;
+}
+function itemByPath(tops, path) {
+  var parts = String(path).split('.'), cur = tops[Number(parts[0])], i;
+  for (i = 1; i < parts.length && cur; i++) cur = cur.pageItems[Number(parts[i])];
+  if (!cur) throw new Error('нет объекта по пути ' + path);
+  return cur;
+}
+
+// ── Поверхность ──────────────────────────────────────────────────────────────
+function openSurface(doc, ab, target, tops) {
+  var s = { doc: doc, ab: ab, env: false, items: [], host: null, mesh: null }, i, sel;
+  // Без адреса поверхность — вся область; у пустой области (Pres-12, Pres-13) объектов нет, новые ложатся на слой Main.
+  if (!target) { s.host = doc.layers.getByName('Main'); tops = tops || []; for (i = 0; i < tops.length; i++) s.items.push(tops[i]); return s; }
+  if (target.typename === 'PluginItem') {
+    s.env = true; s.host = target.parent;
+    doc.selection = null; target.selected = true;
+    app.executeMenuCommand('Release Envelope');
+    sel = doc.selection;
+    // Ничего не разобралось — это не огибающая (кисть, переход и т. п.); объект остался цел.
+    if (!sel || sel.length < 2) { doc.selection = null; throw new Error('не огибающая'); }
+    // Форма огибающей — меш; у огибающей «по верхнему объекту» это верхний из разобранных объектов.
+    var mi = 0; for (i = 0; i < sel.length; i++) if (sel[i].typename === 'MeshItem') { mi = i; break; }
+    for (i = 0; i < sel.length; i++) { if (i === mi) s.mesh = sel[i]; else s.items.push(sel[i]); }
+    doc.selection = null;
+    return s;
+  }
+  if (target.typename !== 'GroupItem') throw new Error('поверхность должна быть группой или огибающей, а не ' + target.typename);
+  s.host = target; for (i = 0; i < target.pageItems.length; i++) s.items.push(target.pageItems[i]);
+  return s;
+}
+function closeSurface(s) {
+  if (!s.env) return;
+  var i, doc = s.doc;
+  doc.selection = null; s.mesh.selected = true;
+  for (i = 0; i < s.items.length; i++) { try { s.items[i].selected = true; } catch (e) {} }
+  app.executeMenuCommand('Make Envelope');
+  doc.selection = null;
+}
+// Удалённый объект бросает «Недопустимый объект» на любом свойстве. В ExtendScript исключение из выражения
+// прямо в `return` внутри try не ловится — поэтому сначала в переменную.
+function alive(it) { var ok = false; try { var t = it.typename; ok = !!t; } catch (e) { ok = false; } return ok; }
+
+function matchItem(it, q) {
+  var t = it.typename;
+  if (q.type && q.type !== t) return false;
+  if (q.text !== undefined) return t === 'TextFrame' && norm(it.contents) === norm(q.text);
+  if (q.textHas !== undefined) return t === 'TextFrame' && norm(it.contents).indexOf(q.textHas) >= 0;
+  if (q.sym !== undefined) return t === 'SymbolItem' && it.symbol.name === q.sym;
+  if (q.name !== undefined) return it.name === q.name;
+  return !!q.type;
+}
+function findItems(s, q) {
+  var out = [], i;
+  if (q.i !== undefined) { if (alive(s.items[q.i])) out.push(s.items[q.i]); return out; }
+  function deep(it) {
+    if (!alive(it)) return;
+    if (matchItem(it, q)) { out.push(it); return; }
+    if (it.typename === 'GroupItem') for (var k = 0; k < it.pageItems.length; k++) deep(it.pageItems[k]);
+  }
+  for (i = 0; i < s.items.length; i++) deep(s.items[i]);
+  if (q.nth !== undefined) return out.length > q.nth ? [out[q.nth]] : [];
+  return out;
+}
+
+function styleText(s, tf, op) {
+  var r = tf.textRange, a = r.characterAttributes, i;
+  if (op.style) { s.doc.paragraphStyles.getByName(op.style).applyTo(r, true); a = r.characterAttributes; }
+  if (op.font) a.textFont = app.textFonts.getByName(op.font);
+  if (op.size) a.size = op.size;
+  if (op.leading) { a.autoLeading = false; a.leading = op.leading; }
+  if (op.tracking !== undefined) a.tracking = op.tracking;
+  if (op.caps) a.capitalization = FontCapsOption.ALLCAPS;
+  if (op.fill) a.fillColor = colorRef(s.doc, op.fill);
+  if (op.just) { var J = { l: Justification.LEFT, c: Justification.CENTER, r: Justification.RIGHT }; for (i = 0; i < tf.paragraphs.length; i++) { try { tf.paragraphs[i].paragraphAttributes.justification = J[op.just]; } catch (e) {} } }
+}
+// Угол поворота объекта по его матрице, градусы (у неповёрнутого — 0).
+function angleOf(it) { var a = 0; try { a = Math.atan2(it.matrix.mValueB, it.matrix.mValueA) * 180 / Math.PI; } catch (e) {} return a; }
+// Габариты для расстановки. У повёрнутой строки рамка — это кегельная площадка, её середина не совпадает с серединой
+// букв; поэтому повёрнутый текст меряется по контурам букв (копия переводится в кривые и удаляется).
+function boundsOf(it) {
+  var b = it.geometricBounds, d, g;
+  if (it.typename !== 'TextFrame' || Math.abs(angleOf(it)) < 1) return b;
+  try { d = it.duplicate(); g = d.createOutline(); b = g.geometricBounds; g.remove(); } catch (e) {}
+  return b;
+}
+// Размер, поворот и место. x|cx|rx — левый край, центр или правый край; y|cy|by — верх, центр или низ.
+// upright — снять поворот, с которым объект стоит в конструкторе (наклонённый знак на наклейке → ровно).
+function placeItem(s, it, op) {
+  var b, k, ab = s.ab.r, dx = 0, dy = 0, a0;
+  if (op.upright) {
+    a0 = angleOf(it);
+    if (Math.abs(a0) > 0.05) { it.rotate(-a0, true, true, true, true, Transformation.CENTER); if (Math.abs(angleOf(it)) > Math.abs(a0)) it.rotate(2 * a0, true, true, true, true, Transformation.CENTER); }
+  }
+  if (op.w || op.h) {
+    b = it.geometricBounds; k = op.w && op.h ? Math.min(op.w / (b[2] - b[0]), op.h / (b[1] - b[3])) : (op.w ? op.w / (b[2] - b[0]) : op.h / (b[1] - b[3]));
+    it.resize(k * 100, k * 100, true, true, true, true, k * 100, Transformation.CENTER);
+  }
+  if (op.scale) it.resize(op.scale * 100, op.scale * 100, true, true, true, true, op.scale * 100, Transformation.CENTER);
+  if (op.rot) it.rotate(op.rot, true, true, true, true, Transformation.CENTER);
+  b = boundsOf(it);
+  if (op.x !== undefined) dx = ab[0] + op.x - b[0]; else if (op.cx !== undefined) dx = ab[0] + op.cx - (b[0] + b[2]) / 2; else if (op.rx !== undefined) dx = ab[0] + op.rx - b[2];
+  if (op.y !== undefined) dy = ab[1] - op.y - b[1]; else if (op.cy !== undefined) dy = ab[1] - op.cy - (b[1] + b[3]) / 2; else if (op.by !== undefined) dy = ab[1] - op.by - b[3];
+  if (op.dx) dx += op.dx; if (op.dy) dy -= op.dy;
+  if (dx || dy) it.translate(dx, dy);
+  if (op.opacity !== undefined) it.opacity = op.opacity;
+}
+function swapSymbol(s, it, name, op) {
+  var b = it.geometricBounds, w = b[2] - b[0], h = b[1] - b[3], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, nb, k;
+  it.symbol = s.doc.symbols.getByName(name);
+  if (op.w || op.h || op.scale) return;
+  nb = it.geometricBounds; k = Math.min(w / (nb[2] - nb[0]), h / (nb[1] - nb[3]));
+  it.resize(k * 100, k * 100, true, true, true, true, k * 100, Transformation.CENTER);
+  nb = it.geometricBounds; it.translate(cx - (nb[0] + nb[2]) / 2, cy - (nb[1] + nb[3]) / 2);
+}
+function addItem(s, op) {
+  var doc = s.doc, ab = s.ab.r, host = s.host, it, t = op.add, anchor, i, rect;
+  if (t === 'text') {
+    if (op.area) { rect = host.pathItems.rectangle(ab[1] - (op.y || 0), ab[0] + (op.x || 0), op.area[0], op.area[1]); it = host.textFrames.areaText(rect); }
+    else it = host.textFrames.add();
+    it.contents = String(op.text).replace(/\n/g, '\r');
+  } else if (t === 'sym') it = host.symbolItems.add(doc.symbols.getByName(op.sym));
+  else if (t === 'rect') {
+    it = op.r ? host.pathItems.roundedRectangle(ab[1] - op.y, ab[0] + op.x, op.rw, op.rh, op.r, op.r) : host.pathItems.rectangle(ab[1] - op.y, ab[0] + op.x, op.rw, op.rh);
+    it.stroked = false; it.filled = true; it.fillColor = colorRef(doc, op.fill || 'Color 1');
+    if (op.stroke) { it.stroked = true; it.strokeColor = colorRef(doc, op.stroke); it.strokeWidth = op.sw || 1; if (!op.fill) it.filled = false; }
+  } else if (t === 'ellipse') {
+    it = host.pathItems.ellipse(ab[1] - op.y, ab[0] + op.x, op.rw, op.rh);
+    it.stroked = false; it.filled = true; it.fillColor = colorRef(doc, op.fill || 'Color 1');
+    if (op.stroke) { it.stroked = true; it.strokeColor = colorRef(doc, op.stroke); it.strokeWidth = op.sw || 1; if (!op.fill) it.filled = false; }
+  } else if (t === 'line') {
+    it = host.pathItems.add(); it.setEntirePath([[ab[0] + op.x1, ab[1] - op.y1], [ab[0] + op.x2, ab[1] - op.y2]]);
+    it.filled = false; it.stroked = true; it.strokeWidth = op.sw || 0.5; it.strokeColor = colorRef(doc, op.stroke || 'Color 2');
+  } else if (t === 'svg') { it = host.groupItems.createFromFile(new File(op.file)); if (op.fill) recolor(doc, it, op.fill); }
+  // Картинка (готовый рендер мокапа на слайд презентации) — связанный файл, размер и место задаются w|h и x|y.
+  else if (t === 'image') { var imf = new File(op.file); if (!imf.exists) throw new Error('нет файла ' + op.file); it = host.placedItems.add(); it.file = imf; }
+  else throw new Error('add: неизвестный тип ' + t);
+  // Место в стопке: по умолчанию поверх содержимого (в группе с маской — сразу под маской, в огибающей — сразу под мешем).
+  if (op.below) { anchor = findItems(s, op.below)[0]; if (anchor) it.move(anchor, ElementPlacement.PLACEAFTER); }
+  else if (op.above) { anchor = findItems(s, op.above)[0]; if (anchor) it.move(anchor, ElementPlacement.PLACEBEFORE); }
+  else if (s.env) it.move(s.mesh, ElementPlacement.PLACEAFTER);
+  else {
+    anchor = null;
+    for (i = 0; i < s.items.length; i++) if (alive(s.items[i]) && s.items[i].parent === host) { anchor = s.items[i]; break; }
+    if (anchor) { var clip = false; try { clip = anchor.typename === 'PathItem' && anchor.clipping; } catch (e) {} it.move(anchor, clip ? ElementPlacement.PLACEAFTER : ElementPlacement.PLACEBEFORE); }
+  }
+  s.items.unshift(it);
+  return it;
+}
+// Заменить символы по всей поверхности, заходя в группы и огибающие: { 'Logo Sign': 'E Sign', … }.
+// Так гравюрная версия знака ставится на носитель целиком; skip — имена символов-контейнеров, внутрь которых не идём.
+function deepSwap(s, map) {
+  var n = 0, i;
+  function visit(it) {
+    if (!alive(it)) return;
+    var t = it.typename, k, kids, sub;
+    if (t === 'SymbolItem') { if (map.hasOwnProperty(it.symbol.name)) { swapSymbol(s, it, map[it.symbol.name], {}); n++; } }
+    else if (t === 'GroupItem') { kids = []; for (k = 0; k < it.pageItems.length; k++) kids.push(it.pageItems[k]); for (k = 0; k < kids.length; k++) visit(kids[k]); }
+    else if (t === 'PluginItem') {
+      try { sub = openSurface(s.doc, s.ab, it, null); } catch (e) { return; }
+      try { for (k = 0; k < sub.items.length; k++) visit(sub.items[k]); } finally { closeSurface(sub); }
+    }
+  }
+  var list = []; for (i = 0; i < s.items.length; i++) list.push(s.items[i]);
+  for (i = 0; i < list.length; i++) visit(list[i]);
+  return n;
+}
+function applyOps(s, ops) {
+  var n = 0, i, j, op, list, it, sub;
+  for (i = 0; i < ops.length; i++) {
+    op = ops[i];
+    if (op.deepSwap) { n += deepSwap(s, op.deepSwap); continue; }
+    if (op.add) list = [addItem(s, op)]; else list = findItems(s, op);
+    if (!list.length) { if (op.optional) continue; throw new Error('не найдено: ' + toJSON(op).substr(0, 90)); }
+    for (j = 0; j < list.length; j++) {
+      it = list[j];
+      if (op.del) { it.remove(); n++; continue; }
+      if (op.ops) { // вложенная огибающая или группа
+        sub = openSurface(s.doc, s.ab, it, null);
+        try { n += applyOps(sub, op.ops); } finally { closeSurface(sub); }
+        continue;
+      }
+      if (op.swap) swapSymbol(s, it, op.swap, op);
+      if (it.typename === 'TextFrame') { if (op.to !== undefined) it.contents = String(op.to).replace(/\n/g, '\r'); styleText(s, it, op); }
+      else if (op.fill && !op.add) recolor(s.doc, it, op.fill);
+      if (op.hide) it.hidden = true;
+      placeItem(s, it, op);
+      n++;
+    }
+  }
+  return n;
+}

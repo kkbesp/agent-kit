@@ -1,0 +1,205 @@
+{
+  "$comment": "Настройки автора. Сливаются в ~/.claude/settings.json: списки дополняются, существующие значения пользователя не меняются. Режим bypass, хуки и статусную строку ставит install.mjs.",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "cleanupPeriodDays": 90,
+  "model": "fable",
+  "effortLevel": "high",
+  "modelSettings": {
+    "claude-sonnet-5-5": {
+      "effortLevel": "medium",
+      "autoCompactWindow": "auto"
+    },
+    "claude-opus-5-5": {
+      "effortLevel": "high",
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "xhigh",
+      "autoCompactWindow": "auto"
+    }
+  },
+  "alwaysThinkingEnabled": true,
+  "switchModelsOnFlag": false,
+  "tui": "fullscreen",
+  "voice": {
+    "enabled": true,
+    "mode": "hold"
+  },
+  "theme": "custom:ghostty-dark",
+  "inputNeededNotifEnabled": true,
+  "agentPushNotifEnabled": true,
+  "env": {
+    "BASH_DEFAULT_TIMEOUT_MS": "300000",
+    "BASH_MAX_TIMEOUT_MS": "1200000",
+    "MAX_MCP_OUTPUT_TOKENS": "50000",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
+    "PONYTAIL_SUBAGENT_MATCHER": "build|deep"
+  },
+  "permissions": {
+    "deny": [
+      "Read(~/.ssh/id_*)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.aws/credentials)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.netrc)",
+      "Read(~/.npmrc)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.config/sops/age/**)",
+      "Read(~/Library/Application Support/sops/age/**)"
+    ],
+    "ask": [
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(git stash drop:*)",
+      "Bash(git stash clear:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git branch -D:*)",
+      "Bash(git filter-branch:*)",
+      "Bash(git reflog delete:*)",
+      "Bash(dd:*)",
+      "Bash(mkfs:*)",
+      "Bash(diskutil erase:*)",
+      "Bash(diskutil reformat:*)",
+      "Bash(terraform destroy:*)",
+      "Bash(terraform apply:*)",
+      "Bash(kubectl delete:*)",
+      "Bash(docker system prune:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(prisma migrate reset:*)",
+      "Bash(npx prisma migrate reset:*)",
+      "Bash(prisma db push:*)",
+      "Bash(npx prisma db push:*)",
+      "Bash(drizzle-kit push:*)",
+      "Bash(npm publish:*)",
+      "Bash(gh repo delete:*)",
+      "Bash(gh release delete:*)",
+      "Bash(pnpm publish:*)",
+      "Bash(gh release create:*)",
+      "Bash(git push:*)",
+      "Bash(gh pr merge:*)",
+      "mcp__claude_ai_Gmail__send_message",
+      "mcp__claude_ai_Gmail__reply",
+      "mcp__claude_ai_Gmail__forward",
+      "mcp__claude_ai_Gmail__trash_message",
+      "mcp__claude_ai_Gmail__trash_thread",
+      "mcp__claude_ai_Google_Drive__share_file",
+      "mcp__claude_ai_Google_Drive__trash_file",
+      "mcp__claude_ai_Google_Calendar__create_event",
+      "mcp__claude_ai_Google_Calendar__update_event",
+      "mcp__claude_ai_Google_Calendar__delete_event",
+      "mcp__claude_ai_Google_Calendar__respond_to_event",
+      "mcp__claude_ai_Atlassian_Rovo__createConfluencePage",
+      "mcp__claude_ai_Atlassian_Rovo__updateConfluencePage",
+      "mcp__claude_ai_Atlassian_Rovo__createConfluenceFooterComment",
+      "mcp__claude_ai_Atlassian_Rovo__createConfluenceInlineComment"
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "googlechrome": {
+      "source": {
+        "source": "github",
+        "repo": "GoogleChrome/modern-web-guidance"
+      },
+      "autoUpdate": true
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "typescript-lsp@claude-plugins-official": true,
+    "pyright-lsp@claude-plugins-official": true,
+    "modern-web-guidance@googlechrome": true,
+    "swift-lsp@claude-plugins-official": true,
+    "gopls-lsp@claude-plugins-official": true,
+    "clangd-lsp@claude-plugins-official": true,
+    "ponytail@ponytail": true
+  },
+  "pluginConfigs": {
+    "ponytail@ponytail": {
+      "options": {
+        "ledger": true,
+        "sendNames": false
+      }
+    },
+    "cc-plugin-agents-md@builtin": {
+      "options": {
+        "instructionFiles": "claude-md-and-agents-md"
+      }
+    }
+  },
+  "skillOverrides": {
+    "server-ops": "off",
+    "telegram-bots": "off",
+    "terminal-ops": "off",
+    "ui-qa": "off",
+    "repo-hygiene": "off",
+    "react-best-practices": "off",
+    "react-composition-patterns": "off",
+    "antd": "off",
+    "doubt-driven-development": "off",
+    "verification-before-completion": "off",
+    "code-review-and-quality": "off",
+    "firecrawl-agent": "name-only",
+    "firecrawl-crawl": "name-only",
+    "firecrawl-developer-index": "name-only",
+    "firecrawl-download": "name-only",
+    "firecrawl-interact": "name-only",
+    "firecrawl-map": "name-only",
+    "firecrawl-monitor": "name-only",
+    "firecrawl-parse": "name-only",
+    "firecrawl-research-index": "name-only",
+    "accessibility": "name-only",
+    "ant-design": "name-only",
+    "api-and-interface-design": "name-only",
+    "bash-defensive-patterns": "name-only",
+    "best-practices": "name-only",
+    "cc-modern-mockups": "name-only",
+    "ci-cd-and-automation": "name-only",
+    "code-simplification": "name-only",
+    "codeql": "name-only",
+    "context-engineering": "name-only",
+    "core-web-vitals": "name-only",
+    "deprecation-and-migration": "name-only",
+    "design-taste-frontend": "name-only",
+    "differential-review": "name-only",
+    "documentation-and-adrs": "name-only",
+    "github-actions-templates": "name-only",
+    "impeccable": "name-only",
+    "modern-python": "name-only",
+    "nodejs-backend-patterns": "name-only",
+    "observability-and-instrumentation": "name-only",
+    "performance": "name-only",
+    "performance-optimization": "name-only",
+    "planning-and-task-breakdown": "name-only",
+    "postgres-best-practices": "name-only",
+    "postgresql-table-design": "name-only",
+    "property-based-testing": "name-only",
+    "python-anti-patterns": "name-only",
+    "remotion-best-practices": "name-only",
+    "sarif-parsing": "name-only",
+    "semgrep": "name-only",
+    "spec-to-code-compliance": "name-only",
+    "typescript-advanced-types": "name-only",
+    "variant-analysis": "name-only",
+    "vercel-composition-patterns": "name-only",
+    "vercel-react-best-practices": "name-only",
+    "vue-best-practices": "name-only",
+    "vue-debug-guides": "name-only",
+    "vue-pinia-best-practices": "name-only",
+    "vue-router-best-practices": "name-only",
+    "web-design-guidelines": "name-only",
+    "web-quality-audit": "name-only"
+  }
+}

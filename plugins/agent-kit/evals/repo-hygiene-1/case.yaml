@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: repo-hygiene-1
+description: "Должен сработать - repo-hygiene"
+tags: [repo-hygiene, positive]
+runs: 1
+execution:
+  max_turns: 6
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "Прибери проект перед коммитом: в корне накопилось мусора и лишних файлов."
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?repo-hygiene"'
+    min: 1
+    arm: both

@@ -1,0 +1,7 @@
+{
+  "name": "Ghostty Dark",
+  "base": "dark-ansi",
+  "overrides": {
+    "composerSidebarBackground": "rgb(32, 34, 33)"
+  }
+}

@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: telegram-bots-2
+description: "Должен сработать - telegram-bots"
+tags: [telegram-bots, positive]
+runs: 1
+execution:
+  max_turns: 6
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "Добавь боту кнопки подтверждения с обработкой callback и красиво оформи текст сообщения."
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?telegram-bots"'
+    min: 1
+    arm: both

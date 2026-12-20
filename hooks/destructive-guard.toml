@@ -1,0 +1,23 @@
+[general]
+check_updates = false
+self_heal_hook = false
+fail_closed = true
+unverified_decision = "deny"
+
+[packs]
+enabled = ["core.filesystem", "core.git", "system.disk"]
+
+[policy]
+default_mode = "deny"
+
+[heredoc]
+enabled = true
+timeout_ms = 250
+fallback_on_parse_error = false
+fallback_on_timeout = false
+
+[logging]
+enabled = false
+
+[history]
+enabled = false

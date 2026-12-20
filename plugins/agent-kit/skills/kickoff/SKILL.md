@@ -66,7 +66,7 @@ jobs:
   check:
     runs-on: ${{ vars.RUNNER || 'ubuntu-24.04-arm' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7   # мажорную версию сверь: gh api repos/actions/checkout/releases/latest --jq .tag_name
       # setup-node / setup-python с cache: подставь по стеку проекта
       - run: {{TEST_COMMAND}}
 ```

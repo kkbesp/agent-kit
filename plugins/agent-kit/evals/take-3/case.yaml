@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: take-3
+description: "Не должен срабатывать - take"
+tags: [take, negative]
+runs: 1
+execution:
+  max_turns: 6
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "Составь roadmap для нового проекта с нуля."
+graders:
+  - name: skill-not-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?take"'
+    min: 0
+    max: 0
+    arm: both

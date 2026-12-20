@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: take-1
+description: "Должен сработать - take"
+tags: [take, positive]
+runs: 1
+execution:
+  max_turns: 6
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "Возьми следующую задачу из roadmap."
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?take"'
+    min: 1
+    arm: both

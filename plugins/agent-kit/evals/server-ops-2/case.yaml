@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: server-ops-2
+description: "Должен сработать - server-ops"
+tags: [server-ops, positive]
+runs: 1
+execution:
+  max_turns: 6
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "На проде кончилось место на диске. Найди, что его занимает, и освободи безопасно."
+graders:
+  - name: skill-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?server-ops"'
+    min: 1
+    arm: both

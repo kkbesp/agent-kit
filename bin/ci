@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# ci [имя] — весь набор проверок проекта на GitHub Actions, не на Mac: последний коммит (HEAD) → ветка ci/<имя> →
+# ждать итог → при падении — какие задания упали и хвост их логов. Агент запускает с run_in_background и работает
+# дальше; итог придёт уведомлением. Незакоммиченные правки в прогон не попадают.
+set -euo pipefail
+name=${1:-$(git rev-parse --abbrev-ref HEAD | tr '/' '-')}
+sha=$(git rev-parse HEAD)
+repo=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+if ! grep -rqs 'ci/\*\*' .github/workflows; then
+  echo "В .github/workflows нет запуска на push в ci/** — сначала workflow по образцу templates/ci-check.yml из agent-kit"
+  exit 2
+fi
+git push -f -q origin "HEAD:refs/heads/ci/$name"
+id=""
+for _ in $(seq 1 90); do
+  id=$(gh run list -R "$repo" --branch "ci/$name" --limit 5 --json databaseId,headSha --jq ".[] | select(.headSha==\"$sha\") | .databaseId" | head -1)
+  [ -n "$id" ] && break
+  sleep 2
+done
+[ -z "$id" ] && { echo "Прогон для $sha не появился за 3 минуты: https://github.com/$repo/actions"; exit 2; }
+echo "Прогон: https://github.com/$repo/actions/runs/$id ($sha)"
+if gh run watch "$id" -R "$repo" --exit-status --interval 20 >/dev/null 2>&1; then
+  echo "ЗЕЛЁНЫЙ: все задания прошли"
+  exit 0
+fi
+echo "КРАСНЫЙ:"
+gh run view "$id" -R "$repo" --json jobs --jq '.jobs[] | select(.conclusion != "success") | "  \(.name): \(.conclusion)"'
+gh run view "$id" -R "$repo" --log-failed 2>/dev/null | cut -f3- | sed -E 's/^[0-9TZ:.-]+ //' \
+  | grep -E '✘|[0-9]+\) |Error|error:|FAIL|failed|passed|Expected|Received|›' | grep -v '^\s*$' | tail -80
+echo "Трассы и снимки: gh run download $id -R $repo -D .artifacts/ci-$id"
+exit 1

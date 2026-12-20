@@ -7,12 +7,16 @@
 - `rules/AGENTS.md` — общие правила агента; единственный источник, Claude получает его импортом, Codex — копией блока при установке.
 - `plugins/agent-kit/` — Claude-плагин: `skills/` (они же ставятся в Codex ссылками), `agents/`, `hooks/`.
 - `codex/agents/*.toml` — те же агенты для Codex; текст инструкций совпадает с `plugins/agent-kit/agents/*.md`.
-- `skills.json` — сторонние скиллы по группам; `install.mjs` — установщик; `settings/claude.json` — сливаемые настройки.
+- `skills.json` — сторонние скиллы по группам; `install.mjs` — установщик.
+- `settings/claude.json` — настройки автора, сливаются в `~/.claude/settings.json`; `settings/hooks.json` — хуки на команды с подстановкой `{{KIT}}`; `settings/themes/`, `settings/statusline.sh`.
+- `hooks/` — сами хуки на команды и их самопроверка `hooks/self-test.sh`; `bin/ci` — прогон проверок на GitHub Actions; `templates/ci-check.yml` — образец workflow.
+- `rules/PERSONAL.md` — личные правила автора без названий его проектов; `skills/` — его скиллы вне плагина (ставятся ссылками в `~/.claude/skills`).
 - `plugins/agent-kit/skills/kickoff/templates/project/` — шаблон проекта, включая навигатор `scripts/roadmap.mjs`.
 
 ## Правила
 
-- Никаких личных данных: имён, путей `/Users/...`, рабочих сервисов, токенов, приватных логов. Перед коммитом: `rg -i '/Users/|@gmail|token|secret'`.
+- Никаких личных данных: имён, названий проектов и клиентов автора, путей `/Users/...`, рабочих сервисов, токенов, приватных логов. Перед коммитом: `rg -i '/Users/|@gmail|token|secret'`; названия клиентов ловит хук `hooks/client-names.py` по `~/.config/clients.txt`.
+- Хук или настройку автор сначала меняет у себя, сюда переносит обезличенную копию: примеры — на вымышленных именах, пути — от `~` или `{{KIT}}`.
 - Изменил агента — обнови и `.md`, и `.toml`. Изменил скилл метода — сверь README и `rules/AGENTS.md`.
 - Новый сторонний скилл — только с проверкой `npx skills add <repo> -l` и точным именем; копии чужих скиллов не класть.
 - Установщик меняет чужие файлы: любое изменение `install.mjs` — тест в `tests/install.test.mjs` и прогон в изолированном HOME (`--home=<временный каталог>`).

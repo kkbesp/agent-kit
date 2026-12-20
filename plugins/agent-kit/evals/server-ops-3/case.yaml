@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: server-ops-3
+description: "Не должен срабатывать - server-ops"
+tags: [server-ops, negative]
+runs: 1
+execution:
+  max_turns: 6
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "Объясни одним абзацем, что такое reverse proxy."
+graders:
+  - name: skill-not-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?server-ops"'
+    min: 0
+    max: 0
+    arm: both

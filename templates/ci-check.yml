@@ -1,0 +1,54 @@
+# Образец .github/workflows/check.yml: весь набор проверок идёт на GitHub Actions, а не на машине разработчика.
+# Агент: коммит → `ci` в фоне (HEAD → ветка ci/<имя>, итог уведомлением) → работает дальше.
+# Скопируй в проект и замени команды шагов на свои; хук ci-offload.py включается, когда в workflow есть ветки ci/**.
+name: check
+
+on:
+  push:
+    branches: ["ci/**"]
+  workflow_dispatch:
+
+# Новый пуш той же ветки отменяет прежний прогон: платим только за последний.
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    # arm-раннеры GitHub дешевле; свой раннер задаётся переменной организации RUNNER.
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+
+  e2e:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 25
+    # Версия образа = версия @playwright/test в pnpm-lock.yaml; эталонные снимки *-linux.png снимай в нём же.
+    container: mcr.microsoft.com/playwright:v1.66.0-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright test --shard=${{ matrix.shard }}/3 --reporter=line,github
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.shard }}
+          path: .artifacts
+          # `.artifacts` — скрытая папка: без этого трассы упавших тестов в артефакт не попадают.
+          include-hidden-files: true
+          retention-days: 3

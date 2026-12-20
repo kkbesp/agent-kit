@@ -56,6 +56,16 @@ test('хуки Codex: повторная установка не дублиру�
   assert.deepEqual(mergeHooks(twice, kit, true), user);
 });
 
+test('хуки Claude: свои записи узнаются по пути установки, а не по имени папки', () => {
+  const user = { model: 'opus', hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'rtk hook claude' }] }] } };
+  const kit = { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: "python3 -B '/opt/kit/hooks/sharp-tools.py'" }] }] } };
+  const once = mergeHooks(user, kit, false, '/opt/kit');
+  assert.deepEqual(mergeHooks(once, kit, false, '/opt/kit'), once);
+  assert.equal(once.hooks.PreToolUse.length, 2);
+  assert.equal(once.model, 'opus');
+  assert.deepEqual(mergeHooks(once, kit, true, '/opt/kit'), user);
+});
+
 test('повреждённый блок (begin без end) не дублируется, а останавливает установку', () => {
   const broken = upsertBlock('', 'x').replace('<!-- agent-kit:end -->', '');
   assert.throws(() => upsertBlock(broken, 'y'), /повреждён/);

@@ -1,0 +1,161 @@
+// Общие функции для скриптов конструктора CC Modern (ExtendScript, ES3: нет JSON, let/const, стрелок).
+
+function jq(s) {
+  s = String(s); var o = '"', i, c, n;
+  for (i = 0; i < s.length; i++) {
+    c = s.charAt(i); n = s.charCodeAt(i);
+    if (c === '"' || c === '\\') o += '\\' + c;
+    else if (n === 10) o += '\\n'; else if (n === 13) o += '\\n'; else if (n === 9) o += '\\t';
+    else if (n < 32) o += ' '; else o += c;
+  }
+  return o + '"';
+}
+function toJSON(v) {
+  var i, a, k;
+  if (v === null || v === undefined) return 'null';
+  if (typeof v === 'number') return isFinite(v) ? String(Math.round(v * 1000) / 1000) : 'null';
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  if (typeof v === 'string') return jq(v);
+  if (v instanceof Array) { a = []; for (i = 0; i < v.length; i++) a.push(toJSON(v[i])); return '[' + a.join(',') + ']'; }
+  a = []; for (k in v) if (v.hasOwnProperty(k)) a.push(jq(k) + ':' + toJSON(v[k]));
+  return '{' + a.join(',') + '}';
+}
+function readText(path) { var f = new File(path); f.encoding = 'UTF-8'; if (!f.open('r')) throw new Error('не открыть ' + path); var t = f.read(); f.close(); return t; }
+function writeText(path, text) { var f = new File(path); f.encoding = 'UTF-8'; f.lineFeed = 'Unix'; if (!f.parent.exists) f.parent.create(); f.open('w'); f.write(text); f.close(); }
+// Конфиг пишет наш же Node-скрипт, поэтому eval здесь — чтение своих данных, а не чужого кода.
+function readJSON(path) { return eval('(' + readText(path) + ')'); }
+
+function rgb(hexStr) {
+  var h = String(hexStr).replace('#', ''), c = new RGBColor();
+  c.red = parseInt(h.substr(0, 2), 16); c.green = parseInt(h.substr(2, 2), 16); c.blue = parseInt(h.substr(4, 2), 16);
+  return c;
+}
+function colorOf(c) {
+  try {
+    var t = c.typename;
+    if (t === 'RGBColor') return { t: 'rgb', v: [Math.round(c.red), Math.round(c.green), Math.round(c.blue)] };
+    if (t === 'CMYKColor') return { t: 'cmyk', v: [c.cyan, c.magenta, c.yellow, c.black] };
+    if (t === 'GrayColor') return { t: 'gray', v: c.gray };
+    if (t === 'SpotColor') return { t: 'spot', name: c.spot.name, tint: c.tint };
+    if (t === 'GradientColor') return { t: 'gradient', name: c.gradient.name };
+    if (t === 'PatternColor') return { t: 'pattern', name: c.pattern.name };
+    if (t === 'NoColor') return { t: 'none' };
+    return { t: t };
+  } catch (e) { return { t: 'err' }; }
+}
+function swatchLabel(c) {
+  var o = colorOf(c);
+  if (o.t === 'spot') return o.name + (o.tint !== 100 ? '@' + Math.round(o.tint) : '');
+  if (o.t === 'rgb') return 'rgb ' + o.v.join(',');
+  if (o.t === 'gradient' || o.t === 'pattern') return o.t + ' ' + o.name;
+  return o.t;
+}
+
+// Монтажные области: имя, индекс с 1 (как в exportForScreens), рамка.
+function artboardList(doc) {
+  var a = [], i, r;
+  for (i = 0; i < doc.artboards.length; i++) { r = doc.artboards[i].artboardRect; a.push({ n: i + 1, name: doc.artboards[i].name, r: r }); }
+  return a;
+}
+function artboardAt(list, b) {
+  var cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, k, r;
+  for (k = 0; k < list.length; k++) { r = list[k].r; if (cx >= r[0] && cx <= r[2] && cy <= r[1] && cy >= r[3]) return list[k]; }
+  return null;
+}
+// Имена монтажных областей в конструкторе повторяются (St-1..3 — сторис и канцелярия), поэтому адресуем «имя#индекс» или просто имя (последнее совпадение — блок мокапов).
+function findArtboard(list, key) {
+  var k, m = /^(.*)#(\d+)$/.exec(key), hit = null;
+  if (m) { for (k = 0; k < list.length; k++) if (list[k].n === Number(m[2])) return list[k]; return null; }
+  for (k = 0; k < list.length; k++) if (list[k].name === key) hit = list[k];
+  return hit;
+}
+
+// Увести вид на пустое место и приблизить: перерисовка 9 тысяч объектов с эффектами стоит минуты.
+function parkView(doc) {
+  var v = doc.views[0], saved = { c: v.centerPoint, z: v.zoom };
+  var list = artboardList(doc), minX = 1e9, maxY = -1e9, i;
+  for (i = 0; i < list.length; i++) { if (list[i].r[0] < minX) minX = list[i].r[0]; if (list[i].r[1] > maxY) maxY = list[i].r[1]; }
+  v.zoom = 4; v.centerPoint = [minX - 2500, maxY + 2500];
+  saved.park = [minX - 2500, maxY + 2500];
+  return saved;
+}
+function restoreView(doc, saved) { try { var v = doc.views[0]; v.zoom = saved.z; v.centerPoint = saved.c; } catch (e) {} }
+
+// Служебный слой для временных объектов сборки.
+function buildLayer(doc) {
+  var L; try { L = doc.layers.getByName('__build__'); } catch (e) { L = doc.layers.add(); L.name = '__build__'; }
+  L.locked = false; L.visible = true; doc.activeLayer = L; return L;
+}
+function dropBuildLayer(doc) { try { var L = doc.layers.getByName('__build__'); L.locked = false; L.remove(); } catch (e) {} }
+
+// ── Панель «Символы» через экшен ─────────────────────────────────────────────
+// У панели нет DOM-метода «Переопределить символ», но её меню записывается в экшен:
+// событие ai_plugin_symbol_palette, параметр 1835363957 ('item'): 2 — New Symbol, 3 — Redefine Symbol,
+// 5 — Delete Symbol, 12 — Select All Unused.
+function hexStr(s) { var h = '', i, c; for (i = 0; i < s.length; i++) { c = s.charCodeAt(i).toString(16); h += (c.length < 2 ? '0' : '') + c; } return h; }
+function symbolPanelAction(tmpDir, value) {
+  var setName = 'CCMockups', actName = 'symbolPanel' + value;
+  var text = ['/version 3', '/name [ ' + setName.length, '\t' + hexStr(setName), ']', '/isOpen 1', '/actionCount 1', '/action-1 {',
+    '\t/name [ ' + actName.length, '\t\t' + hexStr(actName), '\t]', '\t/keyIndex 0', '\t/colorIndex 0', '\t/isOpen 1', '\t/eventCount 1', '\t/event-1 {',
+    '\t\t/useRulersIn1stQuadrant 0', '\t\t/internalName (ai_plugin_symbol_palette)', '\t\t/localizedName [ 7', '\t\t\t53796d626f6c73', '\t\t]',
+    '\t\t/isOpen 0', '\t\t/isOn 1', '\t\t/hasDialog 0', '\t\t/parameterCount 1', '\t\t/parameter-1 {', '\t\t\t/key 1835363957', '\t\t\t/showInPalette 4294967295',
+    '\t\t\t/type (enumerated)', '\t\t\t/name [ 4', '\t\t\t\t6974656d', '\t\t\t]', '\t\t\t/value ' + value, '\t\t}', '\t}', '}', ''].join('\n');
+  var f = new File(tmpDir + '/' + actName + '.aia');
+  writeText(f.fsName, text);
+  try { app.unloadAction(setName, ''); } catch (e0) {}
+  app.loadAction(f);
+  try { app.doScript(actName, setName, false); } finally { try { app.unloadAction(setName, ''); } catch (e1) {} }
+}
+
+// Переопределить символ новым объектом `art` (группа или контур на незапертом слое).
+// Панель подсвечивает символ выделенного экземпляра, поэтому порядок такой: выделить экземпляр → redraw → выделить новый объект → redraw → экшен.
+// Все экземпляры, включая вложенные в огибающие, обновляются сами. Центр экземпляра сохраняется.
+function redefineSymbol(doc, symName, art, tmpDir) {
+  var sym = doc.symbols.getByName(symName), L = buildLayer(doc);
+  var probe = L.symbolItems.add(sym);
+  var park = doc.views[0].centerPoint; probe.position = [park[0] - 600, park[1] + 600];
+  doc.selection = null; probe.selected = true; app.redraw();
+  doc.selection = null; art.selected = true; app.redraw();
+  symbolPanelAction(tmpDir, 3);
+  doc.selection = null;
+  try { probe.remove(); } catch (e) {}
+}
+
+// Содержимое символа как обычные объекты: breakLink кладёт его в подслой с именем символа.
+function symbolContents(doc, symName) {
+  var L = buildLayer(doc), inst = L.symbolItems.add(doc.symbols.getByName(symName));
+  var b = inst.geometricBounds, n0 = L.layers.length;
+  inst.breakLink();
+  var sub = L.layers.length > n0 ? L.layers[0] : null;
+  return { layer: sub, bounds: b, cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2 };
+}
+function groupLayerItems(layer, into) {
+  var g = into.groupItems.add(), i;
+  for (i = layer.pageItems.length - 1; i >= 0; i--) layer.pageItems[i].move(g, ElementPlacement.PLACEATBEGINNING);
+  return g;
+}
+
+// Вписать объект в лучшую из рамок [[w,h],…] (берётся та, где он выходит крупнее) и поставить центром в (cx, cy).
+// maxDiag — диаметр круга, за который не должны выйти углы (для круглых плашек и аватаров).
+function fitArt(art, frames, cx, cy, maxDiag, scale) {
+  var w = art.width, h = art.height, best = 0, i, k;
+  for (i = 0; i < frames.length; i++) { k = Math.min(frames[i][0] / w, frames[i][1] / h); if (k > best) best = k; }
+  if (maxDiag) best = Math.min(best, maxDiag / Math.sqrt(w * w + h * h));
+  best *= (scale || 1);
+  art.resize(best * 100, best * 100, true, true, true, true, best * 100, Transformation.CENTER);
+  var b = art.geometricBounds;
+  art.translate(cx - (b[0] + b[2]) / 2, cy - (b[1] + b[3]) / 2);
+  return best;
+}
+
+function eachItem(container, fn, depth) {
+  var i, it, items = container.pageItems, list = [];
+  for (i = 0; i < items.length; i++) list.push(items[i]);
+  for (i = 0; i < list.length; i++) {
+    it = list[i];
+    if (fn(it, depth || 0) === false) continue;
+    if (it.typename === 'GroupItem') eachItem(it, fn, (depth || 0) + 1);
+  }
+}
+function topLayerOf(it) { var p = it; while (p && p.typename !== 'Document') { if (p.typename === 'Layer' && p.parent.typename === 'Document') return p; p = p.parent; } return null; }
+function norm(s) { return String(s).replace(/\r/g, '\n').replace(/\u0003/g, '\n'); }

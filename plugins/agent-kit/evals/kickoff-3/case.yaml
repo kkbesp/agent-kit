@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: kickoff-3
+description: "Не должен срабатывать - kickoff"
+tags: [kickoff, negative]
+runs: 1
+execution:
+  max_turns: 6
+  allowed_tools: [Skill, Read, Glob, Grep]
+  prompt: "Добавь в шапку существующего проекта кнопку выхода и обработчик по клику."
+graders:
+  - name: skill-not-fired
+    type: tool_used
+    tool: Skill
+    input_match: '"skill"\s*:\s*"(?:[\w-]+:)?kickoff"'
+    min: 0
+    max: 0
+    arm: both

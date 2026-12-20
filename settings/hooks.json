@@ -1,0 +1,74 @@
+{
+  "$comment": "Хуки автора для ~/.claude/settings.json. install.mjs подставляет путь вместо {{KIT}} и при повторной установке заменяет свои записи. RTK ставит свой хук сам: rtk init -g.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '{{KIT}}/hooks/toolbox-brief.sh'",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B '{{KIT}}/hooks/firecrawl-budget.py' || { printf '%s\\n' 'Ошибка проверки Firecrawl: операция остановлена.' >&2; exit 2; }",
+            "if": "Bash(firecrawl *)",
+            "timeout": 180,
+            "statusMessage": "Считаю кредиты Firecrawl..."
+          },
+          {
+            "type": "command",
+            "command": "python3 -B '{{KIT}}/hooks/sharp-tools.py' --claude",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 -B '{{KIT}}/hooks/no-blind-rewrite.py' || { printf '%s\\n' 'Ошибка проверки перезаписи: операция остановлена.' >&2; exit 2; }",
+            "timeout": 120,
+            "statusMessage": "Проверяю возможность отката..."
+          },
+          {
+            "type": "command",
+            "command": "python3 -B '{{KIT}}/hooks/client-names.py'",
+            "timeout": 20,
+            "statusMessage": "Проверяю названия других клиентов..."
+          },
+          {
+            "type": "command",
+            "command": "python3 -B '{{KIT}}/hooks/ci-offload.py'",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh '{{KIT}}/hooks/notify.sh' 'Нужно твоё внимание' Glass",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh '{{KIT}}/hooks/notify.sh' 'Задача завершена'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

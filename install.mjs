@@ -168,12 +168,13 @@ export function mergeSettings(user, kit) {
   return out;
 }
 
-export function mergeHooks(user, kit, uninstall = false) {
+// Свои записи узнаются по marker в команде: по умолчанию имя папки, для Claude Code — полный путь к agent-kit.
+export function mergeHooks(user, kit, uninstall = false, marker = 'agent-kit') {
   const out = structuredClone(user ?? {});
   out.hooks ??= {};
   for (const event of Object.keys(out.hooks)) {
     out.hooks[event] = out.hooks[event]
-      .map((group) => ({ ...group, hooks: (group.hooks ?? []).filter((h) => !String(h.command).includes('agent-kit')) }))
+      .map((group) => ({ ...group, hooks: (group.hooks ?? []).filter((h) => !String(h.command).includes(marker)) }))
       .filter((group) => group.hooks.length);
     if (!out.hooks[event].length) delete out.hooks[event];
   }
@@ -207,32 +208,51 @@ export function resolveChoice(cli, saved = {}) {
   };
 }
 
+// Команды, на которые рассчитывают хуки и правила: имя → пакет Homebrew.
+const TOOLS = { jq: 'jq', rg: 'ripgrep', fd: 'fd', sd: 'sd', 'ast-grep': 'ast-grep', gh: 'gh', rtk: 'rtk' };
 const readJson = (file, fallback = {}) => (exists(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : fallback);
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 // ---------- Claude Code ----------
 function installClaude() {
   const dir = path.join(HOME, '.claude');
-  const rules = path.join(KIT, 'rules', 'AGENTS.md');
-  if (managedFile(path.join(dir, 'CLAUDE.md'), UNINSTALL ? null : `@${rules}`))
-    done(`~/.claude/CLAUDE.md: ${UNINSTALL ? 'блок удалён' : 'импорт общих правил'}`);
+  const imports = ['AGENTS.md', 'PERSONAL.md'].map((name) => `@${path.join(KIT, 'rules', name)}`).join('\n');
+  if (managedFile(path.join(dir, 'CLAUDE.md'), UNINSTALL ? null : imports))
+    done(`~/.claude/CLAUDE.md: ${UNINSTALL ? 'блок удалён' : 'импорт общих и личных правил автора'}`);
+
+  // Свои скиллы вне плагина, скрипт ci и тема — ссылками: обновляются вместе с репозиторием.
+  const owned = [[path.join(KIT, 'bin', 'ci'), path.join(HOME, '.local', 'bin', 'ci')]];
+  for (const name of fs.readdirSync(path.join(KIT, 'skills'))) owned.push([path.join(KIT, 'skills', name), path.join(dir, 'skills', name)]);
+  for (const name of fs.readdirSync(path.join(KIT, 'settings', 'themes'))) owned.push([path.join(KIT, 'settings', 'themes', name), path.join(dir, 'themes', name)]);
+  for (const [source, target] of owned) link(source, target);
+  done(`Claude: свои скиллы, ~/.local/bin/ci и тема${UNINSTALL ? ' — ссылки удалены' : ''}`);
 
   const settingsFile = path.join(dir, 'settings.json');
   const statusLine = { type: 'command', command: `bash '${path.join(KIT, 'settings', 'statusline.sh')}'`, padding: 0, refreshInterval: 60 };
+  const kitSettings = readJson(path.join(KIT, 'settings', 'claude.json'));
+  const kitHooks = JSON.parse(fs.readFileSync(path.join(KIT, 'settings', 'hooks.json'), 'utf8'), (key, value) =>
+    typeof value === 'string' ? value.replaceAll('{{KIT}}', KIT) : key.startsWith('$') ? undefined : value,
+  );
   const current = readJson(settingsFile);
   if (UNINSTALL) {
-    if (write(settingsFile, json(claudeExtras(current, { statusLine, uninstall: true })))) done('~/.claude/settings.json: статусная строка agent-kit убрана');
+    const cleaned = mergeHooks(claudeExtras(current, { statusLine, uninstall: true }), kitHooks, true, KIT);
+    if (!Object.keys(cleaned.hooks).length) delete cleaned.hooks;
+    if (write(settingsFile, json(cleaned))) done('~/.claude/settings.json: хуки и статусная строка agent-kit убраны');
   } else {
-    const merged = claudeExtras(mergeSettings(current, readJson(path.join(KIT, 'settings', 'claude.json'))), { statusLine, bypass: CHOICE.bypass });
+    const merged = mergeHooks(claudeExtras(mergeSettings(current, kitSettings), { statusLine, bypass: CHOICE.bypass }), kitHooks, false, KIT);
     if (write(settingsFile, json(merged))) {
-      const parts = ['запреты чтения секретов и подтверждение опасных команд'];
+      const parts = ['настройки автора', 'запреты чтения секретов и подтверждение опасных команд', 'хуки'];
       if (merged.statusLine?.command === statusLine.command) parts.push('статусная строка');
       if (CHOICE.bypass) parts.push('режим bypass permissions');
       done(`~/.claude/settings.json: ${parts.join(', ')}`);
     }
     if (current.statusLine && current.statusLine.command !== statusLine.command)
       warn('Claude: у тебя своя статусная строка — оставлена; строка agent-kit: settings/statusline.sh');
-    if (!has('jq')) warn('Claude: для статусной строки нужен jq (brew install jq / apt install jq)');
+    const missing = Object.entries(TOOLS).filter(([bin]) => !has(bin));
+    if (missing.length)
+      warn(`не найдены ${missing.map(([bin]) => bin).join(', ')} — хуки и правила на них рассчитывают (macOS: brew install ${missing.map(([, pkg]) => pkg).join(' ')})`);
+    if (has('rtk')) warn('RTK: если ещё не подключён к Claude Code — выполни rtk init -g (он ставит свой хук и RTK.md)');
+    if (!has('ci')) warn('~/.local/bin нет в PATH — добавь, иначе команда ci не найдётся');
   }
 
   if (!has('claude')) {
@@ -255,6 +275,15 @@ function installClaude() {
   if (!DRY && version && head && !head.startsWith(version))
     warn(`Claude: плагин agent-kit остался на версии ${version}, а в репозитории ${head.slice(0, 12)} — выполни claude plugin update agent-kit@agent-kit`);
   else done(`Claude: плагин agent-kit${version ? ` ${version}` : ''} (kickoff, take, lesson, агенты, хуки)`);
+
+  // Сторонние плагины автора — из их собственных маркетплейсов; сбой одного не останавливает установку.
+  for (const { source } of Object.values(kitSettings.extraKnownMarketplaces ?? {}))
+    run('claude', ['plugin', 'marketplace', 'add', source.repo, '--scope', 'user'], { allowFail: true });
+  const failed = Object.keys(kitSettings.enabledPlugins ?? {}).filter(
+    (plugin) => run('claude', ['plugin', 'install', plugin, '--scope', 'user'], { allowFail: true }).status !== 0,
+  );
+  if (failed.length) warn(`плагины не установлены: ${failed.join(', ')} — поставь вручную: claude plugin install <имя>`);
+  else done(`Claude: плагины ${Object.keys(kitSettings.enabledPlugins ?? {}).map((plugin) => plugin.split('@')[0]).join(', ')}`);
 }
 
 // ---------- Codex ----------
@@ -294,7 +323,9 @@ function installCodex() {
 function installSkills(agents) {
   if (args['no-skills'] || UNINSTALL || !agents.length) return;
   const manifest = readJson(path.join(KIT, 'skills.json'));
-  const wanted = CHOICE.groups ?? Object.keys(manifest.groups).filter((g) => manifest.groups[g].default);
+  const wanted = CHOICE.groups?.includes('all')
+    ? Object.keys(manifest.groups)
+    : (CHOICE.groups ?? Object.keys(manifest.groups).filter((g) => manifest.groups[g].default));
   const unknown = wanted.filter((g) => !manifest.groups[g]);
   if (unknown.length) throw new Error(`Неизвестные группы: ${unknown.join(', ')}. Есть: ${Object.keys(manifest.groups).join(', ')}`);
   const bySource = {};

@@ -5,7 +5,7 @@
     "pr": ""
   },
   "cleanupPeriodDays": 90,
-  "model": "fable",
+  "model": "opus",
   "effortLevel": "high",
   "modelSettings": {
     "claude-sonnet-5-6": {
@@ -14,10 +14,6 @@
     },
     "claude-opus-5-6": {
       "effortLevel": "high",
-      "autoCompactWindow": "auto"
-    },
-    "claude-fable-5-2": {
-      "effortLevel": "xhigh",
       "autoCompactWindow": "auto"
     }
   },

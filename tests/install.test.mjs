@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { claudeExtras, enableCodexHooks, mergeHooks, mergeSettings, resolveChoice, upsertBlock } from '../install.mjs';
 
@@ -80,4 +81,10 @@ test('config.toml Codex: хуки включаются, неоднозначны
   assert.equal(enableCodexHooks('[features]\nhooks = false\n'), null);
   assert.equal(enableCodexHooks('[features]\na=1\n[features]\nb=2\n'), null);
   assert.equal(enableCodexHooks('[tui]\nhooks = true\n'), '[tui]\nhooks = true\n\n[features]\nhooks = true\n');
+});
+
+test('шаблон настроек: основная модель — opus, Fable не упоминается', () => {
+  const text = fs.readFileSync(new URL('../settings/claude.json', import.meta.url), 'utf8');
+  assert.equal(JSON.parse(text).model, 'opus');
+  assert.doesNotMatch(text, /fable/i);
 });

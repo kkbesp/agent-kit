@@ -51,6 +51,7 @@ brew install jq ripgrep fd sd ast-grep gh rtk
 ```sh
 node ~/.agent-kit/install.mjs --groups=all            # добавь --bypass, если пользователь согласился
 command -v rtk && rtk init -g                          # RTK сам ставит свой хук и RTK.md
+[ -e ~/.claude/.ponytail-band ] || printf off > ~/.claude/.ponytail-band   # панель ponytail над вводом скрыта: время, токены и тесты уже в статусной строке; вернуть — /ponytail band
 ```
 
 Нужен только Claude Code или только Codex — добавь `--only=claude` / `--only=codex`. Ошибка установки — покажи вывод и причину, не повторяй вслепую. Всё, что установщик меняет, он сначала копирует в `~/.agent-kit-backups/<время>/`.

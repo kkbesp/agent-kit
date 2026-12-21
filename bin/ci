@@ -26,6 +26,6 @@ fi
 echo "КРАСНЫЙ:"
 gh run view "$id" -R "$repo" --json jobs --jq '.jobs[] | select(.conclusion != "success") | "  \(.name): \(.conclusion)"'
 gh run view "$id" -R "$repo" --log-failed 2>/dev/null | cut -f3- | sed -E 's/^[0-9TZ:.-]+ //' \
-  | grep -E '✘|[0-9]+\) |Error|error:|FAIL|failed|passed|Expected|Received|›' | grep -v '^\s*$' | tail -80
+  | grep -E '✘|[0-9]+\) |Error|error:|FAIL|failed|passed|Expected|Received|›|GHSA-|CVE-|ELIFECYCLE|exit code' | grep -v '^\s*$' | tail -80
 echo "Трассы и снимки: gh run download $id -R $repo -D .artifacts/ci-$id"
 exit 1

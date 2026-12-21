@@ -63,9 +63,9 @@ node ~/.agent-kit/install.mjs --groups=all             # --bypass — режим
 | Агенты `quick` / `build` / `deep` / `verifier` | плагин | `~/.codex/agents/*.toml` (модель — из твоего конфига) |
 | Хуки плагина: замечание → разбор вместо извинений; «готово» без проверки или мусор в корне → доработка | плагин | `~/.codex/hooks.json` |
 | Хуки на команды [`hooks/`](hooks): родные инструменты вместо `sed`/heredoc, защита от молчаливой перезаписи файла, запрос перед push и слиянием PR, чужие названия клиентов в коммите, весь набор тестов — в CI, бюджет Firecrawl, уведомления macOS | `~/.claude/settings.json` | — |
-| Настройки автора [`settings/claude.json`](settings/claude.json): модель и усилие, переменные окружения, плагины, `skillOverrides`, запрет чтения ключей и `.env`, подтверждение `reset --hard`, push, `terraform destroy`, писем, записи в Confluence и т. п. | `~/.claude/settings.json` | — |
+| Настройки автора [`settings/claude.json`](settings/claude.json): модель и усилие, переменные окружения, плагины, `skillOverrides`, запрет чтения ключей и `.env`, запрет `rm` и `reset --hard`, подтверждение push, `terraform destroy`, писем, записи в Confluence и т. п. | `~/.claude/settings.json` | — |
 | Плагины `ponytail`, `modern-web-guidance`, языковые серверы | `claude plugin install` | — |
-| Статусная строка: модель, папка и ветка, контекст, остаток лимитов 5 ч и 7 дней ([`settings/statusline.sh`](settings/statusline.sh), нужен `jq`); своя строка не заменяется | `~/.claude/settings.json` | — |
+| Статусная строка: модель, папка и ветка, контекст, остаток лимитов 5 ч и 7 дней, сколько работал Claude, токены и тесты сессии (токены и тесты — из учёта `ponytail`) ([`settings/statusline.sh`](settings/statusline.sh), нужен `jq`); своя строка не заменяется | `~/.claude/settings.json` | — |
 | Тема `ghostty-dark`, команда [`ci`](bin/ci) (весь набор проверок на GitHub Actions, образец workflow — [`templates/ci-check.yml`](templates/ci-check.yml)) | `~/.claude/themes`, `~/.local/bin` | `~/.local/bin` |
 | Режим bypass permissions — только с флагом `--bypass` | `~/.claude/settings.json` | — |
 | Сторонние скиллы по группам из [`skills.json`](skills.json); `--groups=all` — весь набор автора | `npx skills` → `~/.claude/skills` | `npx skills` → `~/.agents/skills` |

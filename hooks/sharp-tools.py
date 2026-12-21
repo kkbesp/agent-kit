@@ -450,7 +450,9 @@ def rule_fetch_page(toks, head, downstream, solo):
 
 
 # правила-эвристики просят подтверждения, а не запрещают
-ASK_RULES = {"fetch-page", "portability", "portability-docs"}
+ASK_RULES = {"fetch-page"}
+# Подсказка агенту без вопроса владельцу: личный ли репозиторий, агент решает сам (решение владельца 22.12.2026).
+NOTE_RULES = {"portability", "portability-docs"}
 
 BASH_RULES = (rule_grep, rule_find, rule_sed, rule_cat, rule_rg_structural,
               rule_astgrep_sg, rule_astgrep_json, rule_duckdb_box, rule_difft_side,
@@ -487,8 +489,8 @@ def check_write(path, content):
             "и больше нигде.\n\n"
             "В общем файле — POSIX: grep -r, find -name, sed -i, cat.\n"
             "Острые инструменты — для интерактивной работы здесь и сейчас.\n\n"
-            "Если репозиторий личный или у всех участников это точно есть — подтверди, "
-            "и я запишу как есть.",
+            "Если репозиторий личный или у всех участников это точно есть — оставь как есть, "
+            "владельца не спрашивай.",
             f"{os.path.basename(path)} поедет к другим, а {', '.join(found)} есть "
             "только здесь — в общем файле нужен POSIX.")
 
@@ -744,9 +746,15 @@ def main():
         print("{}"); return
 
     rule_id, full, short = hit
-    decision = "ask" if rule_id in ASK_RULES else "deny"
     session = str(data.get("session_id") or "default")
     reason = short if already_seen(session, rule_id) else full
+    if rule_id in NOTE_RULES:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "additionalContext": reason,
+        }}, ensure_ascii=False))
+        return
+    decision = "ask" if rule_id in ASK_RULES else "deny"
 
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",

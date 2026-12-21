@@ -8,11 +8,11 @@
   "model": "fable",
   "effortLevel": "high",
   "modelSettings": {
-    "claude-sonnet-5-5": {
+    "claude-sonnet-5-6": {
       "effortLevel": "medium",
       "autoCompactWindow": "auto"
     },
-    "claude-opus-5-5": {
+    "claude-opus-5-6": {
       "effortLevel": "high",
       "autoCompactWindow": "auto"
     },

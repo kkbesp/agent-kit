@@ -98,7 +98,6 @@
       "Bash(git push --force-with-lease:*)",
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
-      "Bash(git push:*)",
       "Bash(kubectl delete:*)",
       "Bash(mkfs:*)",
       "Bash(npm publish:*)",

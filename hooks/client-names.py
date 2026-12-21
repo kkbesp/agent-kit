@@ -6,7 +6,7 @@
 вне всех репозиториев. Проверяются добавленные строки индекса (с `-a` — и неиндексированные правки) и текст `-m`.
 
 Второе правило про то же — что уходит из репозитория наружу: push, создание и слияние PR в любой записи дают запрос
-владельцу (20.12.2026). Ask-правила `Bash(git push:*)` и `Bash(gh pr merge:*)` сверяют начало команды и
+владельцу (20.12.2026); обычный push — один раз за сессию, дальше серия прогонов CI идёт без вопроса (22.12.2026). Ask-правила `Bash(git push:*)` и `Bash(gh pr merge:*)` сверяют начало команды и
 `git -C <папка> push` не видят, поэтому здесь ищем по всему тексту. Ложный запрос на упоминание в кавычках
 дешевле пропущенного push.
 
@@ -17,6 +17,7 @@ import os
 import re
 import shlex
 import subprocess
+import tempfile
 import sys
 
 CLIENTS = os.path.expanduser("~/.config/clients.txt")
@@ -24,13 +25,27 @@ LETTER = r"[^\W\d_]"
 ARG = r"""(?:"[^"]*"|'[^']*'|\\.|[^\s;&|"'\\])+"""  # одно слово шелла: кавычки, `\ ` и их склейка
 SP = r"(?:\s|\\\n)+"  # пробелы и перенос строки через `\`
 # `push` — первое слово после git и его общих опций: `git stash push` и `git commit -m push` не подходят.
-OUTWARD = re.compile(
+PUSH_RE = (
     rf"\bgit(?:{SP}(?:-[Cc]|--git-dir|--work-tree|--namespace|--config-env|--attr-source|--super-prefix){SP}{ARG}"
     rf"|{SP}-[\w-]+(?:={ARG})?)*{SP}push\b"
-    r"|\bgh\s+pr\b[^;&|\n]*?\b(?:merge|create)\b"
-    r"|\bgh\s+api\b[^;&|]*?(?:/merge|mergePullRequest|AutoMerge)"
 )
+PR_RE = r"\bgh\s+pr\b[^;&|\n]*?\b(?:merge|create)\b|\bgh\s+api\b[^;&|]*?(?:/merge|mergePullRequest|AutoMerge)"
+PUSH = re.compile(PUSH_RE)
+PR = re.compile(PR_RE)
+OUTWARD = re.compile(PUSH_RE + "|" + PR_RE)
+# Перезапись истории на сервере — вопрос каждый раз: -f, --force*, +ветка, --delete, --mirror.
+FORCE = re.compile(r"\s(?:-f\b|-[a-zA-Z]*f[a-zA-Z]*\b|--force|--delete\b|-d\b|--mirror\b|\+[^\s:]*:?)")
 ASK = "Push, создание или слияние PR уходит наружу — по правилам владельца только по его прямому поручению."
+
+
+def plain_push(command):
+    """Обычный push без перезаписи истории и без PR в той же команде."""
+    return bool(PUSH.search(command)) and not PR.search(command) and not FORCE.search(command[PUSH.search(command).end():])
+
+
+def mark(session):
+    """Отметка «push в этой сессии владелец уже разрешил»: после неё серия прогонов CI идёт без вопросов (22.12.2026)."""
+    return os.path.join(tempfile.gettempdir(), "agent-kit-push", re.sub(r"[^\w-]", "_", session))
 
 
 def load(path=CLIENTS):
@@ -135,6 +150,11 @@ def self_test():
         "git log --grep push", "gh pr view 12 --json mergeable", "gh pr list --search is:merged", "gh api repos/o/r/pulls/12 --jq .merged",
     ):
         assert not OUTWARD.search(command), command
+    for command in ("git push", "git -C repo push origin main", "git push -u origin fix"):
+        assert plain_push(command), command
+    for command in ("git push -f", "git push --force-with-lease", "git push origin +main", "git push origin --delete x",
+                    "git -C r push --mirror", "git push && gh pr create --fill", "gh pr merge 1", "git status"):
+        assert not plain_push(command), command
     print("ok")
 
 
@@ -147,8 +167,15 @@ if __name__ == "__main__":
         if data.get("tool_name") != "Bash":
             sys.exit(0)
         command = str(data.get("tool_input", {}).get("command", ""))
+        session = str(data.get("session_id") or "default")
+        if data.get("hook_event_name") == "PostToolUse":
+            if plain_push(command):
+                os.makedirs(os.path.dirname(mark(session)), exist_ok=True)
+                open(mark(session), "w").close()
+            sys.exit(0)
         reason = check(command, data.get("cwd") or os.getcwd())
-        decision = "deny" if reason else "ask" if OUTWARD.search(command) else None
+        asks = OUTWARD.search(command) and not (plain_push(command) and os.path.exists(mark(session)))
+        decision = "deny" if reason else "ask" if asks else None
         if decision:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason or ASK}}, ensure_ascii=False))
     except Exception as error:  # сбой хука работу не останавливает

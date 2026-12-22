@@ -2,7 +2,7 @@
 name: quick
 description: "Makes a low-risk, well-specified small code or doc change and runs the one named check. Not for ambiguous or risky work: it returns NEEDS_ESCALATION instead."
 model: haiku
-effort: low
+effort: medium
 maxTurns: 50
 ---
 

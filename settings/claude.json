@@ -6,18 +6,16 @@
   },
   "cleanupPeriodDays": 90,
   "model": "opus",
-  "effortLevel": "high",
   "modelSettings": {
     "claude-sonnet-5-6": {
       "effortLevel": "medium",
       "autoCompactWindow": "auto"
     },
     "claude-opus-5-6": {
-      "effortLevel": "high",
+      "effortLevel": "medium",
       "autoCompactWindow": "auto"
     }
   },
-  "alwaysThinkingEnabled": true,
   "switchModelsOnFlag": false,
   "tui": "fullscreen",
   "voice": {

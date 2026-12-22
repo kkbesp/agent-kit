@@ -83,6 +83,15 @@ test('config.toml Codex: хуки включаются, неоднозначны
   assert.equal(enableCodexHooks('[tui]\nhooks = true\n'), '[tui]\nhooks = true\n\n[features]\nhooks = true\n');
 });
 
+test('агенты Claude и Codex получают один и тот же текст', () => {
+  for (const name of ['build', 'deep', 'quick', 'verifier']) {
+    const md = fs.readFileSync(new URL(`../plugins/agent-kit/agents/${name}.md`, import.meta.url), 'utf8');
+    const toml = fs.readFileSync(new URL(`../codex/agents/${name}.toml`, import.meta.url), 'utf8');
+    const body = md.split(/^---$/m).slice(2).join('---').trim();
+    assert.equal(toml.match(/developer_instructions = """\n([\s\S]*?)"""/)[1].trim(), body, name);
+  }
+});
+
 test('шаблон настроек: основная модель — opus, Fable не упоминается', () => {
   const text = fs.readFileSync(new URL('../settings/claude.json', import.meta.url), 'utf8');
   assert.equal(JSON.parse(text).model, 'opus');

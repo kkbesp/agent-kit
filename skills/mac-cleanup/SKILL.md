@@ -46,7 +46,7 @@ Show the list with sizes and project names; delete only what the owner approved.
 ## Never
 
 - `rm -rf` with a variable or glob that was not printed first. Anything in `~/Library/Application Support`, Keychains, Mail, Photos, Messages, `.git`, `.env*`, `.local/`, databases and data folders. `docker system prune --volumes` or volume removal (databases live there). Time Machine snapshots. `sudo` scripts from the internet.
-- `mo clean` before checking the Trash: Mole empties `~/.Trash` irreversibly (on 02.12.2026 it deleted folders the owner had just trashed). Check `rg -c '/\.Trash/' ~/.config/mole/clean-list.txt` after the dry run. A non-zero count means ask the owner first, or protect it with `mo clean --whitelist`.
+- `mo clean` before checking the Trash: Mole empties `~/.Trash` irreversibly, including what the owner has just put there. Check `rg -c '/\.Trash/' ~/.config/mole/clean-list.txt` after the dry run. A non-zero count means ask the owner first, or protect it with `mo clean --whitelist`.
 
 ## Report
 

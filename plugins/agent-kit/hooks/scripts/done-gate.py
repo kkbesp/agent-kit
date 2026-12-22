@@ -42,6 +42,10 @@ TOP_LEVEL = re.compile(
 JUNK = re.compile(r"(^|/)(tmp|temp|test-?output|debug|scratch|untitled)[^/]*$|\.(log|bak|orig|tmp|swp)$|(^|/)[^/]*(copy|backup|\.old)[^/]*$", re.I)
 
 
+# `claude -p` отдаёт только последнее сообщение: дописка вместо итога теряет сам результат.
+HEADLESS = "Сессия идёт без человека, прочтут только последний ответ: приведи в нём итог целиком вместе с дописанным."
+
+
 def fresh_junk(cwd: str, max_age: float = 3 * 3600) -> list:
     """Неотслеживаемые файлы последних часов: в корне репозитория или с именем временного файла."""
     try:
@@ -107,6 +111,8 @@ def decide(data: dict, junk=None):
             "Порядок в проекте: появились неотслеживаемые файлы в корне или с именами временных: " + ", ".join(junk)
             + ". Временное и отладочное удали (или перенеси в игнорируемый каталог артефактов проекта), нужное положи по структуре проекта. Корень репозитория — только для файлов верхнего уровня. Если эти файлы создал не ты в этом ходе — ничего не трогай. Затем одной строкой допиши, что убрал."
         )
+    if reasons and os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli":
+        reasons.append(HEADLESS)
     return {"decision": "block", "reason": " ".join(reasons)} if reasons else None
 
 
@@ -124,6 +130,9 @@ def main() -> int:
         assert decide({"last_assistant_message": "Да, это моя ошибка. Проверил: exit 0."}, [])
         assert decide({"last_assistant_message": "Ты прав, исправил, тест pass."}, [])
         assert not decide({"last_assistant_message": "Исправил отступ кнопки. Проверил: скриншот 390px, exit 0."}, [])
+        for entry, whole in (("sdk-cli", True), ("cli", False)):
+            os.environ["CLAUDE_CODE_ENTRYPOINT"] = entry
+            assert (HEADLESS in decide({"last_assistant_message": "готово, всё сделал идеально"}, [])["reason"]) is whole
         print("ok")
         return 0
     try:
